@@ -1,5 +1,5 @@
 <script>
-	import { MessageCircle, MonitorUp, Camera } from 'lucide-svelte';
+	import { MessageCircle, MonitorUp, Camera, MapPin } from 'lucide-svelte';
 </script>
 
 <svelte:head>
@@ -26,6 +26,19 @@
 	</div>
 
 	<div class="space-y-6">
+		<a
+			href="/tools/photo-timestamp"
+			class="block rounded-lg border border-white/10 bg-white/5 p-6 transition-colors hover:bg-white/10 hover:border-emerald-500/50"
+		>
+			<div class="flex items-center gap-3">
+				<MapPin size={20} class="text-emerald-400" />
+				<h2 class="text-xl font-bold text-white">Photo Timestamp</h2>
+			</div>
+			<p class="mt-2 text-sm text-zinc-400">
+				Stamp a photo with your current location, a map and local time. Copy or download the result.
+			</p>
+		</a>
+
 		<a
 			href="/tools/screenshare"
 			class="block rounded-lg border border-white/10 bg-white/5 p-6 transition-colors hover:bg-white/10 hover:border-emerald-500/50"

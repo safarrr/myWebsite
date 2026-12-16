@@ -15,6 +15,7 @@ export async function GET() {
 		{ url: '/tools', priority: 0.7 },
 		{ url: '/tools/wame', priority: 0.6 },
 		{ url: '/tools/screenshare', priority: 0.6 },
+		{ url: '/tools/photo-timestamp', priority: 0.6 },
 		{ url: '/tools/photobooth', priority: 0.6 }
 	];
 
