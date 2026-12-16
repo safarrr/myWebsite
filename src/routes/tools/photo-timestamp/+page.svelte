@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import { Camera, Copy, Download, MapPin, RefreshCw, X } from 'lucide-svelte';
+	import { Camera, Copy, Download, FlipHorizontal2, MapPin, RefreshCw, X } from 'lucide-svelte';
 	import {
 		addressFor,
 		mapFor,
@@ -25,6 +25,7 @@
 	let design = $state<Design>('Classic');
 	let video = $state<HTMLVideoElement>();
 	let stream = $state.raw<MediaStream>();
+	let flipped = $state(false);
 	let opening = $state(false);
 	let disposed = false;
 	let request: AbortController;
@@ -88,7 +89,7 @@
 	});
 
 	$effect(() => {
-		if (photo) render(canvas, photo, design, place);
+		if (photo) render(canvas, photo, design, place, flipped);
 	});
 	$effect(() => {
 		if (place?.map) map?.getContext('2d')?.drawImage(place.map, 0, 0);
@@ -176,11 +177,23 @@
 		<div
 			class="flex min-w-0 flex-col gap-4 rounded-xl border border-white/10 bg-white/5 p-4 sm:p-6"
 		>
-			<h2 class="flex items-center gap-2 text-xl">
-				Photo preview
+			<div class="flex items-center gap-2">
+				<h2 class="text-xl">Photo preview</h2>
+				{#if stream || photo}
+					<button
+						class="ml-auto flex cursor-pointer items-center gap-1.5 rounded-md border border-white/15 px-2 py-2 text-xs hover:bg-white/10 aria-pressed:border-emerald-400 aria-pressed:text-emerald-300"
+						aria-pressed={flipped}
+						onclick={() => {
+							flipped = !flipped;
+							message = '';
+						}}
+					>
+						<FlipHorizontal2 size={16} />Fix mirror
+					</button>
+				{/if}
 				{#if photo && !stream}
 					<button
-						class="ml-auto"
+						class="cursor-pointer p-1"
 						aria-label="Remove photo"
 						onclick={() => {
 							photo = undefined;
@@ -189,7 +202,7 @@
 						}}><X size={18} /></button
 					>
 				{/if}
-			</h2>
+			</div>
 			<div
 				class="relative grid min-h-64 flex-1 place-items-center overflow-hidden rounded-lg bg-black/50 sm:min-h-96"
 			>
@@ -200,7 +213,13 @@
 					aria-label="Stamped photo"
 				></canvas>
 				{#if stream}
-					<video muted playsinline bind:this={video} class="absolute max-h-full max-w-full"></video>
+					<video
+						muted
+						playsinline
+						bind:this={video}
+						style:transform={flipped ? 'scaleX(-1)' : 'none'}
+						class="absolute max-h-full max-w-full"
+					></video>
 				{:else if !photo}
 					<button
 						class="flex cursor-pointer flex-col items-center gap-3 rounded-lg p-6 hover:text-emerald-300"
