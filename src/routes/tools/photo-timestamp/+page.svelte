@@ -1,7 +1,15 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import { Camera, Copy, Download, ImagePlus, MapPin, RefreshCw, Upload, X } from 'lucide-svelte';
-	import { addressFor, mapFor, render, type Place, type Photo } from './stamp';
+	import { Camera, Copy, Download, MapPin, RefreshCw, X } from 'lucide-svelte';
+	import {
+		addressFor,
+		mapFor,
+		render,
+		designs,
+		type Design,
+		type Place,
+		type Photo
+	} from './stamp';
 
 	const action =
 		'flex cursor-pointer min-h-11 items-center justify-center gap-2 rounded-lg border border-white/15 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50';
@@ -14,14 +22,14 @@
 	let message = $state('');
 	let canvas: HTMLCanvasElement;
 	let map = $state<HTMLCanvasElement>();
-	let input: HTMLInputElement;
+	let design = $state<Design>('Classic');
 	let video = $state<HTMLVideoElement>();
 	let stream = $state.raw<MediaStream>();
 	let opening = $state(false);
 	let disposed = false;
 	let request: AbortController;
 	let lastFix = 0;
-	let selection = 0;
+
 	let ready = $derived(!!photo && !!place && !locating && !stream && !opening);
 
 	function locate() {
@@ -80,38 +88,13 @@
 	});
 
 	$effect(() => {
-		if (photo) render(canvas, photo, place);
+		if (photo) render(canvas, photo, design, place);
 	});
 	$effect(() => {
 		if (place?.map) map?.getContext('2d')?.drawImage(place.map, 0, 0);
 	});
 
-	function setPhoto(image: Photo['image'], time: Date) {
-		closeCamera();
-		message = '';
-		photo = { image, time };
-		if (place && Date.now() - lastFix > 30000) locate();
-	}
-
-	async function load(file?: File) {
-		if (!file || opening) return;
-		const id = ++selection;
-		const time = new Date();
-		const url = URL.createObjectURL(file);
-		try {
-			const image = new Image();
-			image.src = url;
-			await image.decode();
-			if (id === selection && !disposed) setPhoto(image, time);
-		} catch {
-			if (id === selection) message = 'Could not open this image. Try a JPG or PNG.';
-		} finally {
-			URL.revokeObjectURL(url);
-		}
-	}
-
 	async function openCamera() {
-		selection++;
 		message = '';
 		opening = true;
 		try {
@@ -130,7 +113,7 @@
 			await video.play();
 		} catch {
 			closeCamera();
-			message = 'Camera unavailable. Allow camera access or upload a photo.';
+			message = 'Camera unavailable. Allow camera access in your browser settings and try again.';
 		} finally {
 			opening = false;
 		}
@@ -142,8 +125,11 @@
 		frame.width = video.videoWidth;
 		frame.height = video.videoHeight;
 		frame.getContext('2d')!.drawImage(video, 0, 0);
-		selection++;
-		setPhoto(frame, new Date());
+
+		photo = { image: frame, time: new Date() };
+		closeCamera();
+		message = '';
+		if (place && Date.now() - lastFix > 30000) locate();
 	}
 
 	function png() {
@@ -168,7 +154,7 @@
 			setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 			message = '';
 		} catch {
-			message = 'Export failed. Try a smaller image.';
+			message = 'Export failed. Try taking another photo.';
 		}
 	}
 </script>
@@ -181,17 +167,10 @@
 	/>
 </svelte:head>
 
-<svelte:window
-	onpaste={(event) =>
-		load(
-			Array.from(event.clipboardData?.files ?? []).find((file) => file.type.startsWith('image/'))
-		)}
-/>
-
 <section class="mx-auto max-w-6xl px-4 py-9 sm:px-8">
 	<h1 class="text-4xl font-bold sm:text-5xl">Photo Timestamp</h1>
 	<p class="mt-3 mb-7 text-zinc-400">
-		Use your current location and the local time when you add the photo.
+		Take a photo with your current location and local capture time.
 	</p>
 	<div class="grid gap-5 lg:grid-cols-[1.55fr_1fr]">
 		<div
@@ -204,7 +183,6 @@
 						class="ml-auto"
 						aria-label="Remove photo"
 						onclick={() => {
-							selection++;
 							photo = undefined;
 							canvas.width = 0;
 							message = '';
@@ -212,16 +190,6 @@
 					>
 				{/if}
 			</h2>
-			<input
-				type="file"
-				hidden
-				accept="image/*"
-				bind:this={input}
-				onchange={() => {
-					load(input.files?.[0]);
-					input.value = '';
-				}}
-			/>
 			<div
 				class="relative grid min-h-64 flex-1 place-items-center overflow-hidden rounded-lg bg-black/50 sm:min-h-96"
 			>
@@ -233,37 +201,49 @@
 				></canvas>
 				{#if stream}
 					<video muted playsinline bind:this={video} class="absolute max-h-full max-w-full"></video>
-				{:else}
+				{:else if !photo}
 					<button
-						class="absolute inset-0 flex w-full cursor-pointer flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-zinc-700 hover:border-emerald-400"
-						aria-label="Choose or drop a photo"
-						onclick={() => input.click()}
-						ondragover={(event) => event.preventDefault()}
-						ondrop={(event) => {
-							event.preventDefault();
-							load(event.dataTransfer?.files[0]);
-						}}
+						class="flex cursor-pointer flex-col items-center gap-3 rounded-lg p-6 hover:text-emerald-300"
+						disabled={opening}
+						onclick={openCamera}
 					>
-						{#if !photo}
-							<ImagePlus size={40} class="text-emerald-400" />
-							<span>Drop a photo or click to upload</span>
-							<span class="text-sm text-zinc-400">You can also paste an image</span>
-						{/if}
+						<Camera size={42} class="text-emerald-400" />
+						{opening ? 'Opening camera…' : 'Open camera'}
 					</button>
 				{/if}
 			</div>
+			<fieldset>
+				<legend class="mb-2 text-sm font-medium">Timestamp design</legend>
+				<div class="grid grid-cols-3 gap-2">
+					{#each designs as option (option)}
+						<button
+							class={secondary +
+								' aria-pressed:border-emerald-400 aria-pressed:bg-emerald-400/10 aria-pressed:text-emerald-300'}
+							aria-pressed={design === option}
+							onclick={() => {
+								design = option;
+								message = '';
+							}}>{option}</button
+						>
+					{/each}
+				</div>
+				<p class="mt-2 text-xs text-zinc-400">
+					{design === 'Classic'
+						? 'Mini map, address, coordinates and time'
+						: design === 'Minimal'
+							? 'Location and time in two lines'
+							: 'Large clock with date, address and coordinates'}
+				</p>
+			</fieldset>
 			<div class="grid grid-cols-2 gap-2">
 				{#if stream}
 					<button class={secondary} disabled={opening} onclick={closeCamera}>Cancel</button>
 					<button class={primary} disabled={opening} onclick={capture}
 						><Camera size={17} />Capture</button
 					>
-				{:else}
-					<button class={secondary} disabled={opening} onclick={() => input.click()}
-						><Upload size={17} />Upload</button
-					>
-					<button class={secondary} disabled={opening} onclick={openCamera}
-						><Camera size={17} />Camera</button
+				{:else if photo}
+					<button class={secondary + ' col-span-2'} disabled={opening} onclick={openCamera}
+						><Camera size={17} />Retake</button
 					>
 					<button class={secondary} disabled={!ready} onclick={copy}
 						><Copy size={17} />Copy Image</button
@@ -318,7 +298,7 @@
 			>
 			<p class="text-xs leading-relaxed text-zinc-400">
 				Photos stay on this device. OpenStreetMap and Nominatim receive location data for the map
-				and address. Shared images include your coordinates.
+				and address. Shared images include your location.
 			</p>
 		</div>
 	</div>
