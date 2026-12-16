@@ -58,12 +58,25 @@ export const designs = ['Classic', 'Minimal', 'Modern'] as const;
 export type Design = (typeof designs)[number];
 export type Photo = { image: HTMLCanvasElement; time: Date };
 
-export function render(canvas: HTMLCanvasElement, photo: Photo, design: Design, place?: Place) {
+export function render(
+	canvas: HTMLCanvasElement,
+	photo: Photo,
+	design: Design,
+	place?: Place,
+	flipped = false
+) {
 	const { image, time } = photo;
 	canvas.width = image.width;
 	canvas.height = image.height;
 	const ctx = canvas.getContext('2d')!;
+	// Flip only the raw frame so the map and text stay readable.
+	ctx.save();
+	if (flipped) {
+		ctx.translate(image.width, 0);
+		ctx.scale(-1, 1);
+	}
 	ctx.drawImage(image, 0, 0);
+	ctx.restore();
 	if (!place) return;
 
 	// Keep the stamp in the lower left, even for very wide or tall captures.
