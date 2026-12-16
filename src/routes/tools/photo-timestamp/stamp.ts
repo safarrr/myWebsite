@@ -66,69 +66,56 @@ export function render(canvas: HTMLCanvasElement, photo: Photo, design: Design, 
 	ctx.drawImage(image, 0, 0);
 	if (!place) return;
 
-	// Use the same typographic scale across landscape and portrait captures.
-	const unit = Math.min(image.width / 34, image.height / 12);
-	ctx.translate(0, image.height);
+	// Keep the stamp in the lower left, even for very wide or tall captures.
+	const unit = Math.min(image.width / 47, image.height / 34);
+	const inset = Math.min(image.width, image.height) * 0.02;
+	ctx.translate(inset, image.height - inset);
 	ctx.scale(unit, unit);
-	const width = image.width / unit;
-	const timestamp = time.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'long' });
-	const location = place.address || place.coords;
 
-	function label(text: string, x: number, y: number, maxWidth: number) {
-		const chars = Array.from(text);
-		while (chars.length && ctx.measureText(chars.join('') + '…').width > maxWidth) chars.pop();
-		const shortened = chars.join('');
-		ctx.fillText(shortened === text ? text : shortened + '…', x, y);
-	}
+	const minimal = design === 'Minimal';
+	const modern = design === 'Modern';
+	const map = design === 'Classic' ? place.map : undefined;
+	const left = modern ? 7 : map ? 5.5 : 0.65;
+	const textWidth = minimal ? 17 : 18;
+	const height = minimal ? 3.9 : 5.3;
+	ctx.fillStyle = 'rgba(9,9,11,.58)';
+	ctx.beginPath();
+	ctx.roundRect(0, -height, left + textWidth + 0.65, height, 0.45);
+	ctx.fill();
 
-	ctx.fillStyle = 'rgba(9,9,11,.84)';
-	if (design === 'Minimal') {
-		const card = Math.min(27, width - 2);
-		ctx.fillRect(1, -5.2, card, 4.2);
-		ctx.fillStyle = 'white';
-		ctx.font = 'bold 1px sans-serif';
-		label(location, 1.8, -3.85, card - 1.6);
-		ctx.font = '0.9px sans-serif';
-		ctx.fillText(timestamp, 1.8, -2.55, card - 1.6);
-	} else if (design === 'Modern') {
-		ctx.fillRect(0, -6, width, 6);
+	if (map) ctx.drawImage(map, 0.55, -4.75, 4.2, 4.2);
+	if (modern) {
 		ctx.fillStyle = '#6ee7b7';
-		ctx.fillRect(9, -5, 0.1, 4);
-		ctx.font = 'bold 2.65px sans-serif';
+		ctx.fillRect(6.3, -4.55, 0.12, 3.8);
+		ctx.font = 'bold 1.95px sans-serif';
 		ctx.fillText(
 			time.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
-			0.7,
-			-2.25,
-			7.7
+			0.5,
+			-2,
+			5.35
 		);
-		ctx.fillStyle = 'white';
-		ctx.font = '0.9px sans-serif';
-		ctx.fillText(time.toLocaleDateString('en-GB', { dateStyle: 'full' }), 10, -4.45, width - 11);
-		ctx.font = 'bold 1px sans-serif';
-		label(place.address || 'GPS location', 10, -3.15, width - 11);
-		ctx.font = '0.88px monospace';
-		ctx.fillText(place.coords, 10, -1.85, width - 11);
-	} else {
-		const left = place.map ? 7 : 1;
-		ctx.fillRect(0, -7, width, 7);
-		if (place.map) ctx.drawImage(place.map, 1, -6, 5, 5);
-		ctx.fillStyle = 'white';
-		ctx.font = 'bold 1px sans-serif';
-		label(place.address || 'GPS location', left, -5, width - left - 1);
-		ctx.font = '0.94px monospace';
-		ctx.fillText(place.coords, left, -3.6, width - left - 1);
-		ctx.font = '0.92px sans-serif';
-		ctx.fillText(timestamp, left, -2.2, width - left - 1);
 	}
-	if (place.address || (design === 'Classic' && place.map)) {
-		ctx.font = '0.66px sans-serif';
-		ctx.fillStyle = '#d4d4d8';
-		const x = design === 'Minimal' ? 1.8 : design === 'Classic' && place.map ? 7 : 1;
-		ctx.fillText(
-			'© OpenStreetMap contributors · openstreetmap.org/copyright',
-			x,
-			design === 'Minimal' ? -1.55 : -0.65,
-			width - x - 1
-		);
+
+	ctx.fillStyle = 'white';
+	ctx.font = 'bold 1px sans-serif';
+	const address = place.address || (minimal ? place.coords : 'GPS location');
+	let label = address;
+	while (label.length && ctx.measureText(label).width > textWidth) {
+		label = address.slice(0, label.length - 2).trimEnd() + '…';
+	}
+	ctx.fillText(label, left, 1.3 - height, textWidth);
+	if (!minimal) {
+		ctx.font = '0.9px monospace';
+		ctx.fillText(place.coords, left, -2.8, textWidth);
+	}
+	ctx.font = '0.94px sans-serif';
+	const date = modern
+		? time.toLocaleDateString('en-GB', { dateStyle: 'full' })
+		: time.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'long' });
+	ctx.fillText(date, left, -1.65, textWidth);
+	if (place.address || map) {
+		ctx.font = '0.72px sans-serif';
+		ctx.fillStyle = '#fafafa';
+		ctx.fillText('© OpenStreetMap contributors · osm.org/copyright', left, -0.52, textWidth);
 	}
 }
